@@ -272,11 +272,11 @@ impl Op {
             "LINSERT" => n == 4,
             "LPOS" => n >= 2,
             "LMOVE" => n == 4,
-            "LMPOP" => n >= 4,
+            "LMPOP" => n >= 3,
             "BLPOP" | "BRPOP" => n >= 2,
             "BLMOVE" => n == 5,
             "BRPOPLPUSH" => n == 3,
-            "BLMPOP" => n >= 5,
+            "BLMPOP" => n >= 4,
             "ZRANGE" | "ZREVRANGE" | "ZRANGEBYSCORE" | "ZREVRANGEBYSCORE" | "ZRANGEBYLEX"
             | "ZREVRANGEBYLEX" => n >= 3,
             "ZRANGESTORE" => n >= 4,

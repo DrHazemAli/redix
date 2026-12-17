@@ -30,6 +30,7 @@ impl Op {
             | "SMOVE"
             | "LMOVE"
             | "RPOPLPUSH"
+            | "LMPOP"
             | "ZRANGESTORE"
             | "SDIFF"
             | "SINTER"
