@@ -198,9 +198,6 @@ fn run_single(name: &str, k: &[u8], a: &Args, s: &mut (impl Dataset + ?Sized)) -
             Ok(OK)
         }
         "LINSERT" => {
-            if !exists {
-                return Ok(R::Int(-1));
-            }
             let before = if a[1].eq_ignore_ascii_case(b"BEFORE") {
                 true
             } else if a[1].eq_ignore_ascii_case(b"AFTER") {
@@ -208,8 +205,11 @@ fn run_single(name: &str, k: &[u8], a: &Args, s: &mut (impl Dataset + ?Sized)) -
             } else {
                 return Err(R::err(SYNTAX));
             };
-            let Some(pos) = m.iter().position(|x| x == &a[2]) else {
+            if !exists {
                 return Ok(R::Int(0));
+            }
+            let Some(pos) = m.iter().position(|x| x == &a[2]) else {
+                return Ok(R::Int(-1));
             };
             let at = if before { pos } else { pos + 1 };
             m.insert(at, a[3].clone());
