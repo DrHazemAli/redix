@@ -53,3 +53,10 @@ fn blmpop_accepts_the_form_without_count() {
         popped("l", &["a"])
     );
 }
+
+#[test]
+fn lmpop_with_one_key_routes_by_that_key() {
+    assert_eq!(op("LMPOP 1 l LEFT").single_key(), Some(&b"l"[..]));
+    assert_eq!(op("LMPOP 1 l RIGHT COUNT 2").single_key(), Some(&b"l"[..]));
+    assert_eq!(op("LMPOP 2 a b LEFT").single_key(), None);
+}

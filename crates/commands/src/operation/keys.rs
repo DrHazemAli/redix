@@ -7,6 +7,10 @@ impl Op {
     /// command uses no key, multiple keys, or special key position rules.
     pub fn single_key(&self) -> Option<&[u8]> {
         match self.name.as_str() {
+            // LMPOP with one key stays on the single-shard path.
+            "LMPOP" if self.args.first().and_then(|n| integer(n)) == Some(1) => {
+                self.args.get(1).map(Vec::as_slice)
+            }
             "PING"
             | "ECHO"
             | "TIME"
