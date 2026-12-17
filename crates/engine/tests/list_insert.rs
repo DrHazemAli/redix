@@ -39,3 +39,11 @@ fn linsert_checks_the_position_before_the_key() {
         Error("ERR syntax error".into())
     );
 }
+
+#[test]
+fn linsert_checks_the_position_before_the_key_type() {
+    assert_eq!(
+        run("SET k v ;; LINSERT k MIDDLE a b"),
+        Error("ERR syntax error".into())
+    );
+}

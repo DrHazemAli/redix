@@ -114,9 +114,22 @@ pub fn run(name: &str, a: &Args, s: &mut (impl Dataset + ?Sized)) -> Result<R, R
         _ => run_single(name, k, a, s),
     }
 }
+fn parse_where(b: &[u8]) -> Result<bool, R> {
+    if b.eq_ignore_ascii_case(b"BEFORE") {
+        Ok(true)
+    } else if b.eq_ignore_ascii_case(b"AFTER") {
+        Ok(false)
+    } else {
+        Err(R::err(SYNTAX))
+    }
+}
 fn run_single(name: &str, k: &[u8], a: &Args, s: &mut (impl Dataset + ?Sized)) -> Result<R, R> {
     if matches!(name, "LLEN" | "LRANGE" | "LINDEX") {
         return read(name, a, s);
+    }
+    // Redis rejects a bad LINSERT position before it looks up the key.
+    if name == "LINSERT" {
+        parse_where(&a[1])?;
     }
     let (mut m, deadline, exists) = load(s, k)?;
     match name {
@@ -198,13 +211,7 @@ fn run_single(name: &str, k: &[u8], a: &Args, s: &mut (impl Dataset + ?Sized)) -
             Ok(OK)
         }
         "LINSERT" => {
-            let before = if a[1].eq_ignore_ascii_case(b"BEFORE") {
-                true
-            } else if a[1].eq_ignore_ascii_case(b"AFTER") {
-                false
-            } else {
-                return Err(R::err(SYNTAX));
-            };
+            let before = parse_where(&a[1])?;
             if !exists {
                 return Ok(R::Int(0));
             }
