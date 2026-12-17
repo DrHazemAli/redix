@@ -1,0 +1,68 @@
+# Build output
+/target/
+debug/
+**/*.rs.bk
+*.pdb
+mutants.out*/
+*.profraw
+*.profdata
+flamegraph*.svg
+perf.data*
+
+# Coverage
+lcov.info
+*.lcov
+cobertura.xml
+tarpaulin-report.*
+/coverage/
+
+# Cargo.lock stays tracked (binary project)
+
+# Local working files
+/.tmp/
+/var/
+/raw
+/raw/
+
+# Runtime data and logs
+*.rrj
+*.rdb
+*.aof
+appendonly.aof*
+appendonlydir/
+nodes.conf
+*.log
+*.pid
+
+# Temporary and backup files
+*.bak
+*.orig
+*.rej
+*.tmp
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+.vscode/
+*.iml

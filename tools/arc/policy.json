@@ -1,0 +1,85 @@
+{
+  "kernel": [],
+  "keyspace": [
+    "kernel"
+  ],
+  "rdb": [
+    "keyspace"
+  ],
+  "commands": [
+    "kernel",
+    "keyspace",
+    "rdb"
+  ],
+  "transactions": [
+    "kernel",
+    "commands",
+    "keyspace"
+  ],
+  "sessions": [
+    "kernel",
+    "commands",
+    "transactions"
+  ],
+  "resp": [
+    "kernel",
+    "sessions"
+  ],
+  "scripting": [
+    "kernel",
+    "commands"
+  ],
+  "sharding": [
+    "kernel",
+    "transactions"
+  ],
+  "persistence": [
+    "kernel",
+    "transactions",
+    "keyspace",
+    "rdb",
+    "resp"
+  ],
+  "replication": [
+    "kernel",
+    "transactions",
+    "resp"
+  ],
+  "node": [
+    "kernel",
+    "keyspace",
+    "commands",
+    "transactions",
+    "sessions",
+    "resp",
+    "scripting",
+    "sharding",
+    "persistence",
+    "replication",
+    "transport",
+    "engine",
+    "rdb",
+    "modules"
+  ],
+  "transport": [
+    "resp",
+    "kernel"
+  ],
+  "engine": [
+    "kernel",
+    "commands",
+    "keyspace",
+    "transactions",
+    "sharding",
+    "persistence",
+    "scripting",
+    "replication"
+  ],
+  "modules": [
+    "kernel",
+    "keyspace",
+    "commands",
+    "engine",
+    "resp"
+  ]
+}

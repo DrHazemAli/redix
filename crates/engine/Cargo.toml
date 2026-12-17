@@ -1,0 +1,18 @@
+[package]
+name = "rr-engine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rr-kernel = { path = "../kernel" }
+rr-commands = { path = "../commands" }
+rr-keyspace = { path = "../keyspace" }
+rr-transactions = { path = "../transactions" }
+rr-sharding = { path = "../sharding" }
+rr-persistence = { path = "../persistence" }
+rr-scripting = { path = "../scripting" }
+rr-replication = { path = "../replication" }

@@ -1,0 +1,21 @@
+[package]
+name = "rr-node"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rr-kernel = { path = "../kernel" }
+rr-commands = { path = "../commands" }
+rr-transactions = { path = "../transactions" }
+rr-sessions = { path = "../sessions" }
+rr-resp = { path = "../resp" }
+rr-sharding = { path = "../sharding" }
+rr-transport = { path = "../transport" }
+rr-engine = { path = "../engine" }
+rr-replication = { path = "../replication" }
+rr-rdb = { path = "../rdb" }
+rr-modules = { path = "../modules" }

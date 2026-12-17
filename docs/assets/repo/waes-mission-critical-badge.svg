@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="64" viewBox="0 0 660 64" role="img" aria-labelledby="title">
+  <title id="title">WAES 1.0 — Mission Critical</title>
+  <defs>
+    <clipPath id="shape"><rect width="660" height="64" rx="10"/></clipPath>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#936a34"/><stop offset="1" stop-color="#855d2b"/></linearGradient>
+  </defs>
+  <g clip-path="url(#shape)">
+    <path fill="#25282c" d="M0 0h252v64H0z"/>
+    <path fill="url(#gold)" d="M252 0h408v64H252z"/>
+  </g>
+  <g transform="translate(20 16)" fill="none" stroke="#f6f7f8" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 2 10.5 30 23 11 35.5 30 46 2"/>
+    <path d="M17 20 23 11 29 20" stroke="#c7a170" stroke-width="4.4"/>
+  </g>
+  <g font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="24" fill="#fff" text-anchor="middle">
+    <text x="158" y="40.5">WAES 1.0</text>
+    <text x="456" y="40.5">Mission Critical</text>
+  </g>
+</svg>

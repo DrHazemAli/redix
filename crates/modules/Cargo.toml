@@ -1,0 +1,16 @@
+[package]
+name = "rr-modules"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[lints.rust]
+unsafe_code = "allow"
+
+[dependencies]
+rr-kernel = { path = "../kernel" }
+rr-keyspace = { path = "../keyspace" }
+rr-commands = { path = "../commands" }
+rr-engine = { path = "../engine" }
+rr-resp = { path = "../resp" }

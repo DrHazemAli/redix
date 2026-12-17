@@ -1,0 +1,13 @@
+[package]
+name = "rr-transport"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rr-resp = { path = "../resp" }
+rr-kernel = { path = "../kernel" }
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }

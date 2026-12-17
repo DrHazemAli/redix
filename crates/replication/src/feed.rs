@@ -1,0 +1,405 @@
+//! Consistent snapshots followed by a bounded replication stream with offsets.
+use std::{
+    collections::{BTreeMap, VecDeque},
+    io::{self, BufRead, BufReader, Read, Write},
+    net::{Shutdown, TcpStream},
+    sync::{
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender, TrySendError},
+    },
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+type Block = Arc<[u8]>;
+const BACKLOG_LIMIT: usize = 64 << 20;
+struct State {
+    replid: String,
+    offset: u64,
+    backlog: VecDeque<u8>,
+    next_replica: u64,
+    subscribers: BTreeMap<u64, SyncSender<Block>>,
+    replicas: BTreeMap<u64, Arc<std::sync::atomic::AtomicU64>>,
+}
+#[derive(Clone)]
+pub struct Feed {
+    state: Arc<(Mutex<State>, Condvar)>,
+    active: Arc<AtomicBool>,
+}
+pub struct Subscription {
+    feed: Feed,
+    id: u64,
+    ack: Arc<std::sync::atomic::AtomicU64>,
+    rx: Receiver<Block>,
+}
+fn hex_replid() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!("{nanos:040x}")
+}
+impl Feed {
+    pub fn start() -> io::Result<Self> {
+        let state = State {
+            replid: hex_replid(),
+            offset: 0,
+            backlog: VecDeque::new(),
+            next_replica: 0,
+            subscribers: BTreeMap::new(),
+            replicas: BTreeMap::new(),
+        };
+        Ok(Self {
+            state: Arc::new((Mutex::new(state), Condvar::new())),
+            active: Arc::new(AtomicBool::new(false)),
+        })
+    }
+    pub fn active(&self) -> bool {
+        self.active.load(Ordering::Acquire)
+    }
+    pub fn replid(&self) -> String {
+        self.state.0.lock().unwrap().replid.clone()
+    }
+    pub fn offset(&self) -> u64 {
+        self.state.0.lock().unwrap().offset
+    }
+    pub fn subscribe_full(&self) -> (Subscription, String, u64) {
+        let mut g = self.state.0.lock().unwrap();
+        let id = g.next_replica;
+        g.next_replica += 1;
+        let replid = g.replid.clone();
+        let offset = g.offset;
+        let (tx, rx) = mpsc::sync_channel::<Block>(128);
+        g.subscribers.insert(id, tx);
+        let ack = Arc::new(std::sync::atomic::AtomicU64::new(offset));
+        g.replicas.insert(id, ack.clone());
+        self.active.store(true, Ordering::Release);
+        drop(g);
+        let sub = Subscription {
+            feed: self.clone(),
+            id,
+            ack,
+            rx,
+        };
+        (sub, replid, offset)
+    }
+    pub fn subscribe_from(&self, replid: &str, offset: u64) -> Option<(Subscription, Vec<u8>)> {
+        let mut g = self.state.0.lock().unwrap();
+        if g.replid != replid || offset > g.offset {
+            return None;
+        }
+        let backlog_start = g.offset - g.backlog.len() as u64;
+        if offset < backlog_start {
+            return None;
+        }
+        let skip = (offset - backlog_start) as usize;
+        let missed: Vec<u8> = g.backlog.iter().skip(skip).copied().collect();
+        let id = g.next_replica;
+        g.next_replica += 1;
+        let (tx, rx) = mpsc::sync_channel::<Block>(128);
+        g.subscribers.insert(id, tx);
+        let ack = Arc::new(std::sync::atomic::AtomicU64::new(offset));
+        g.replicas.insert(id, ack.clone());
+        self.active.store(true, Ordering::Release);
+        let sub = Subscription {
+            feed: self.clone(),
+            id,
+            ack,
+            rx,
+        };
+        Some((sub, missed))
+    }
+    pub fn publish(&self, frame: Vec<u8>) {
+        let block: Block = frame.into();
+        let mut g = self.state.0.lock().unwrap();
+        g.offset = g.offset.saturating_add(block.len() as u64);
+        g.backlog.extend(block.iter().copied());
+        while g.backlog.len() > BACKLOG_LIMIT {
+            g.backlog.pop_front();
+        }
+        let mut dead = vec![];
+        for (&id, tx) in &g.subscribers {
+            match tx.try_send(block.clone()) {
+                Ok(()) => {}
+                Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => dead.push(id),
+            }
+        }
+        for id in dead {
+            g.subscribers.remove(&id);
+            g.replicas.remove(&id);
+        }
+        drop(g);
+        self.state.1.notify_all();
+    }
+    pub fn ack(&self, id: u64, offset: u64) {
+        let g = self.state.0.lock().unwrap();
+        if let Some(a) = g.replicas.get(&id) {
+            a.fetch_max(offset, Ordering::AcqRel);
+        }
+        drop(g);
+        self.state.1.notify_all();
+    }
+    fn disconnect(&self, id: u64) {
+        let mut g = self.state.0.lock().unwrap();
+        g.subscribers.remove(&id);
+        g.replicas.remove(&id);
+        drop(g);
+        self.state.1.notify_all();
+    }
+    pub fn wait(&self, numreplicas: usize, timeout: Duration) -> usize {
+        let target = self.offset();
+        let deadline = std::time::Instant::now() + timeout;
+        let (lock, cv) = &*self.state;
+        let mut g = lock.lock().unwrap();
+        loop {
+            let count = g
+                .replicas
+                .values()
+                .filter(|a| a.load(Ordering::Acquire) >= target)
+                .count();
+            if count >= numreplicas || timeout.is_zero() {
+                return count;
+            }
+            let now = std::time::Instant::now();
+            if now >= deadline {
+                return count;
+            }
+            let wait_for = deadline - now;
+            g = match cv.wait_timeout(g, wait_for) {
+                Ok((guard, _)) => guard,
+                Err(e) => e.into_inner().0,
+            };
+        }
+    }
+    pub fn replicas_acked(&self) -> usize {
+        let target = self.offset();
+        let g = self.state.0.lock().unwrap();
+        g.replicas
+            .values()
+            .filter(|a| a.load(Ordering::Acquire) >= target)
+            .count()
+    }
+}
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        self.feed.disconnect(self.id);
+    }
+}
+impl Subscription {
+    pub fn stream_full(
+        self,
+        mut socket: TcpStream,
+        replid: &str,
+        offset: u64,
+        image: &[u8],
+    ) -> io::Result<()> {
+        write!(
+            socket,
+            "+FULLRESYNC {replid} {offset}\r\n${}\r\n",
+            image.len()
+        )?;
+        socket.write_all(image)?;
+        self.stream_tail(socket)
+    }
+    pub fn stream_partial(self, mut socket: TcpStream, missed: &[u8]) -> io::Result<()> {
+        write!(socket, "+CONTINUE {}\r\n", self.feed.replid())?;
+        if !missed.is_empty() {
+            socket.write_all(missed)?;
+        }
+        self.stream_tail(socket)
+    }
+    fn stream_tail(self, mut socket: TcpStream) -> io::Result<()> {
+        socket.set_read_timeout(None)?;
+        let reader = socket.try_clone()?;
+        let disconnected = Arc::new(AtomicBool::new(false));
+        let closed = disconnected.clone();
+        let feed = self.feed.clone();
+        let id = self.id;
+        let ack = self.ack.clone();
+        thread::Builder::new()
+            .name("replica-acks".into())
+            .spawn(move || {
+                let mut buf = BufReader::new(reader);
+                while let Ok(Some(a)) = rr_resp::read(&mut buf) {
+                    if a.len() >= 3
+                        && a[0].eq_ignore_ascii_case(b"replconf")
+                        && a[1].eq_ignore_ascii_case(b"ack")
+                    {
+                        if let Some(n) = a[2].strip_prefix(b"") {
+                            let _ = n;
+                        }
+                        if let Ok(s) = std::str::from_utf8(&a[2])
+                            && let Ok(off) = s.parse::<u64>()
+                        {
+                            ack.fetch_max(off, Ordering::AcqRel);
+                            feed.ack(id, off);
+                        }
+                    } else {
+                        break;
+                    }
+                }
+                closed.store(true, Ordering::Release);
+            })?;
+        let result = (|| {
+            while !disconnected.load(Ordering::Acquire) {
+                match self.rx.recv_timeout(Duration::from_secs(2)) {
+                    Ok(bytes) => {
+                        socket.write_all(&bytes)?;
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            Ok(())
+        })();
+        let _ = socket.shutdown(Shutdown::Both);
+        result
+    }
+}
+pub fn connect(port: u16) -> io::Result<(Vec<u8>, Upstream)> {
+    connect_addr("127.0.0.1", port)
+}
+pub fn connect_addr(host: &str, port: u16) -> io::Result<(Vec<u8>, Upstream)> {
+    connect_addr_port(host, port, 0)
+}
+pub fn connect_addr_port(
+    host: &str,
+    port: u16,
+    listener_port: u16,
+) -> io::Result<(Vec<u8>, Upstream)> {
+    let socket = TcpStream::connect((host, port))?;
+    socket.set_read_timeout(Some(Duration::from_secs(30)))?;
+    socket.set_write_timeout(Some(Duration::from_secs(10)))?;
+    let mut r = BufReader::new(socket);
+    if listener_port != 0 {
+        let p = listener_port.to_string();
+        write!(
+            r.get_mut(),
+            "*3\r\n$8\r\nREPLCONF\r\n$14\r\nlistening-port\r\n${}\r\n{}\r\n",
+            p.len(),
+            p
+        )?;
+        let mut line = String::new();
+        while line.is_empty() || line == "\n" || line == "\r\n" {
+            line.clear();
+            if (&mut r).take(128).read_line(&mut line)? == 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid replication handshake",
+                ));
+            }
+        }
+        if !line.starts_with('+') {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid replication handshake",
+            ));
+        }
+    }
+    r.get_mut()
+        .write_all(b"*3\r\n$5\r\nPSYNC\r\n$1\r\n?\r\n$2\r\n-1\r\n")?;
+    let mut r = r;
+    let mut h = String::new();
+    let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid full sync");
+    while h.is_empty() || h == "\n" || h == "\r\n" {
+        h.clear();
+        if (&mut r).take(128).read_line(&mut h)? == 0 {
+            return Err(invalid());
+        }
+    }
+    if !h.starts_with("+FULLRESYNC ") || !h.ends_with("\r\n") {
+        return Err(invalid());
+    }
+    let offset = h
+        .split_whitespace()
+        .nth(2)
+        .and_then(|x| x.parse().ok())
+        .ok_or_else(invalid)?;
+    loop {
+        h.clear();
+        if (&mut r).take(32).read_line(&mut h)? == 0 {
+            return Err(invalid());
+        }
+        if h != "\n" && h != "\r\n" {
+            break;
+        }
+    }
+    let len = h
+        .trim_end()
+        .strip_prefix('$')
+        .and_then(|s| s.parse::<usize>().ok())
+        .filter(|&x| x <= 512 << 20)
+        .ok_or_else(invalid)?;
+    let mut image = Vec::new();
+    (&mut r).take(len as u64).read_to_end(&mut image)?;
+    if image.len() != len {
+        return Err(invalid());
+    }
+    Ok((image, Upstream { input: r, offset }))
+}
+pub struct Upstream {
+    input: BufReader<TcpStream>,
+    offset: u64,
+}
+impl Upstream {
+    pub fn consume(
+        &mut self,
+        mut apply: impl FnMut(Vec<rr_kernel::Args>) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let mut db = 0;
+        let mut pending = None::<Vec<rr_kernel::Args>>;
+        let mut buffered = 0;
+        let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid primary stream");
+        loop {
+            let mut reader = (&mut self.input).take(u64::MAX);
+            let a = rr_resp::read(&mut reader)?.ok_or(io::ErrorKind::UnexpectedEof)?;
+            let consumed = u64::MAX - reader.limit();
+            let name = a.first().ok_or_else(invalid)?.to_ascii_uppercase();
+            let mut request = false;
+            match name.as_slice() {
+                b"PING" => {}
+                b"REPLCONF" if a.len() == 3 && a[1].eq_ignore_ascii_case(b"GETACK") => {
+                    request = true;
+                }
+                b"MULTI" if pending.is_none() => {
+                    pending = Some(vec![select(db)]);
+                    buffered = 0;
+                }
+                b"EXEC" => apply(pending.take().ok_or_else(invalid)?)?,
+                b"MULTI" | b"EVAL" | b"EVALSHA" => return Err(invalid()),
+                _ => {
+                    if name == b"SELECT" {
+                        db = a
+                            .get(1)
+                            .and_then(|n| rr_kernel::integer(n))
+                            .filter(|x| (0..16).contains(x))
+                            .ok_or_else(invalid)?;
+                    }
+                    if let Some(q) = &mut pending {
+                        buffered += consumed;
+                        if buffered > 512 << 20 || q.len() > 1_000_000 {
+                            return Err(invalid());
+                        }
+                        q.push(a);
+                    } else if name != b"SELECT" {
+                        apply(vec![select(db), a])?;
+                    }
+                }
+            }
+            self.offset = self.offset.checked_add(consumed).ok_or_else(invalid)?;
+            if pending.is_none() {
+                let n = self.offset.to_string();
+                write!(
+                    self.input.get_mut(),
+                    "*3\r\n$8\r\nREPLCONF\r\n$3\r\nACK\r\n${}\r\n{}\r\n",
+                    n.len(),
+                    n
+                )?;
+                let _ = request;
+            }
+        }
+    }
+}
+fn select(db: i64) -> rr_kernel::Args {
+    vec![b"SELECT".to_vec(), db.to_string().into_bytes()]
+}

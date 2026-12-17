@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Redix concurrent pipelined throughput benchmark</title>
+  <desc id="desc">Interactive neon line chart comparing Redis 7.4.7 and Redix 1.0.0 concurrent pipelined throughput for GET, SET, and 80/20 mixed workloads at 16 clients and pipeline depth 16.</desc>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="20%" r="85%">
+      <stop offset="0%" stop-color="#101a36"/>
+      <stop offset="55%" stop-color="#070b18"/>
+      <stop offset="100%" stop-color="#03050b"/>
+    </radialGradient>
+    <linearGradient id="redixStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9dff00"/>
+      <stop offset="50%" stop-color="#00f5ff"/>
+      <stop offset="100%" stop-color="#ff2bd6"/>
+    </linearGradient>
+    <linearGradient id="redisStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00f5ff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#5b78ff" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="areaRedix" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9dff00" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#9dff00" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1b2b50" stroke-width="1" opacity="0.38"/>
+    </pattern>
+    <style><![CDATA[
+      .mono { font-family: "SFMono-Regular", "Menlo", "Consolas", monospace; }
+      .pulse { animation: glowPulse 2.1s ease-in-out infinite; }
+      .race { stroke-dasharray: 10 240; animation: race 2.4s linear infinite; }
+      .spark { animation: blink 1.3s ease-in-out infinite; }
+      .tab { cursor: pointer; }
+      .tab rect { transition: fill .18s ease, stroke .18s ease; }
+      .tab:hover rect { fill: #142345; }
+      .point { cursor: crosshair; }
+      .point:hover circle { r: 8; }
+      .rise { animation: rise .55s ease-out both; }
+      @keyframes race { from { stroke-dashoffset: 250; } to { stroke-dashoffset: 0; } }
+      @keyframes glowPulse { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
+      @keyframes blink { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+      @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    ]]></style>
+  </defs>
+
+  <rect width="1200" height="760" fill="url(#bg)"/>
+  <rect width="1200" height="760" fill="url(#grid)" opacity="0.45"/>
+
+  <g opacity="0.55" class="race-line">
+    <path d="M 0 88 H 1200" stroke="#00f5ff" stroke-width="1" opacity="0.35"/>
+    <path d="M 0 716 H 1200" stroke="#ff2bd6" stroke-width="1" opacity="0.28"/>
+  </g>
+
+  <g transform="translate(52 28)">
+    <g filter="url(#glow)">
+      <text x="0" y="38" fill="#00f5ff" class="mono" font-size="40" font-weight="700" letter-spacing="8">REDIX</text>
+      <text x="218" y="38" fill="#9dff00" class="mono" font-size="15" letter-spacing="4">CONCURRENT PIPELINED THROUGHPUT</text>
+    </g>
+    <text x="0" y="62" fill="#7fa4d9" class="mono" font-size="11" letter-spacing="2">REDIS 7.4.7 vs REDIX 1.0.0 / 16 CLIENTS / PIPELINE 16 / LOOPBACK TCP / MEMORY ONLY</text>
+    <g transform="translate(842 12)">
+      <circle cx="384" cy="8" r="5" fill="#9dff00" class="spark"/>
+      <text x="398" y="12" fill="#9dff00" class="mono" font-size="11" letter-spacing="2">FEATURED BENCHMARK</text>
+    </g>
+  </g>
+
+  <g transform="translate(50 110)">
+    <rect width="730" height="426" rx="18" fill="#091021" stroke="#1d315a"/>
+    <text x="24" y="32" fill="#cfe8ff" class="mono" font-size="13" letter-spacing="3">OPERATIONS PER SECOND / CONCURRENT PIPELINED WORKLOADS</text>
+
+    <g id="tabs" transform="translate(24 46)">
+      <g class="tab" data-view="get" tabindex="0" role="button" aria-label="Select GET workload">
+        <rect x="0" y="0" width="160" height="30" rx="8" fill="#132445" stroke="#9dff00"/>
+        <text x="80" y="20" text-anchor="middle" fill="#e8fff0" class="mono" font-size="10" letter-spacing="1">GET</text>
+      </g>
+      <g class="tab" data-view="set" tabindex="0" role="button" aria-label="Select SET workload">
+        <rect x="170" y="0" width="160" height="30" rx="8" fill="#0d1930" stroke="#27406e"/>
+        <text x="250" y="20" text-anchor="middle" fill="#9fb9dd" class="mono" font-size="10" letter-spacing="1">SET</text>
+      </g>
+      <g class="tab" data-view="mixed" tabindex="0" role="button" aria-label="Select 80/20 mixed workload">
+        <rect x="340" y="0" width="160" height="30" rx="8" fill="#0d1930" stroke="#27406e"/>
+        <text x="420" y="20" text-anchor="middle" fill="#9fb9dd" class="mono" font-size="10" letter-spacing="1">80/20 MIXED</text>
+      </g>
+    </g>
+
+    <g transform="translate(24 84)">
+      <line x1="18" y1="0" x2="18" y2="252" stroke="#27406e" stroke-width="1"/>
+      <line x1="18" y1="252" x2="666" y2="252" stroke="#27406e" stroke-width="1"/>
+      <g id="yAxis" fill="#55729e" class="mono" font-size="10" text-anchor="end"></g>
+      <g id="xAxis" fill="#9fb9dd" class="mono" font-size="10" text-anchor="middle"></g>
+      <g id="gridLines" stroke="#1d315a" stroke-width="1" opacity="0.75"></g>
+      <g id="areaGroup"></g>
+      <g id="lineGroup" filter="url(#glow)"></g>
+      <g id="pulseGroup" filter="url(#glow)"></g>
+      <g id="points"></g>
+      <text id="xCaption" x="342" y="293" text-anchor="middle" fill="#6f8bb8" class="mono" font-size="10" letter-spacing="2">CONCURRENT PIPELINED WORKLOAD / 16 CLIENTS / PIPELINE 16</text>
+    </g>
+
+    <g transform="translate(24 408)">
+      <line x1="0" y1="0" x2="110" y2="0" stroke="#9dff00" stroke-width="4" stroke-linecap="round"/>
+      <text x="122" y="4" fill="#cfe8ff" class="mono" font-size="10" letter-spacing="1">REDIX 1.0.0</text>
+      <line x1="240" y1="0" x2="350" y2="0" stroke="#00f5ff" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+      <text x="362" y="4" fill="#cfe8ff" class="mono" font-size="10" letter-spacing="1">REDIS 7.4.7</text>
+      <text x="706" y="4" text-anchor="end" fill="#55729e" class="mono" font-size="9">MEDIAN REQUESTS PER SECOND</text>
+    </g>
+  </g>
+
+  <g transform="translate(804 110)">
+    <rect width="346" height="426" rx="18" fill="#091021" stroke="#1d315a"/>
+    <text x="24" y="32" fill="#cfe8ff" class="mono" font-size="13" letter-spacing="3">SELECTED WORKLOAD</text>
+    <text id="viewLabel" x="24" y="59" fill="#9dff00" class="mono" font-size="11" letter-spacing="2">GET · OPS/SEC</text>
+    <text id="peakValue" x="24" y="128" fill="#9dff00" class="mono" font-size="48" font-weight="700" filter="url(#glow)">1,875,257</text>
+    <text x="24" y="152" fill="#6f8bb8" class="mono" font-size="10" letter-spacing="2">REDIX MEASURED THROUGHPUT</text>
+
+    <g transform="translate(24 174)">
+      <rect width="298" height="74" rx="12" fill="#070e1d" stroke="#1d315a"/>
+      <text x="16" y="25" fill="#00f5ff" class="mono" font-size="10" letter-spacing="2">REDIS 7.4.7 BASELINE</text>
+      <text id="redisPeak" x="282" y="25" text-anchor="end" fill="#dffbff" class="mono" font-size="15" font-weight="700">704,172</text>
+      <text id="leadValue" x="16" y="56" fill="#ff2bd6" class="mono" font-size="14" font-weight="700">2.66× THROUGHPUT</text>
+      <text x="282" y="56" text-anchor="end" fill="#55729e" class="mono" font-size="9">REDIX / REDIS</text>
+    </g>
+
+    <g transform="translate(24 266)">
+      <rect width="298" height="114" rx="12" fill="#070e1d" stroke="#1d315a"/>
+      <text x="16" y="24" fill="#9dff00" class="mono" font-size="10" letter-spacing="2">BENCHMARK CONDITIONS</text>
+      <text x="16" y="48" fill="#cfe8ff" class="mono" font-size="10">16 clients · pipeline depth 16</text>
+      <text x="16" y="66" fill="#cfe8ff" class="mono" font-size="10">64-byte values · loopback TCP</text>
+      <text x="16" y="84" fill="#cfe8ff" class="mono" font-size="10">Memory-only · shared 16-core host</text>
+      <text x="16" y="102" fill="#6f8bb8" class="mono" font-size="10">Median requests per second</text>
+    </g>
+  </g>
+
+  <g transform="translate(50 552)">
+    <rect width="1100" height="184" rx="18" fill="#091021" stroke="#1d315a"/>
+    <text x="24" y="34" fill="#cfe8ff" class="mono" font-size="13" letter-spacing="3">BENCHMARK RESULTS AND INTERPRETATION</text>
+    <g tabindex="0">
+      <rect x="24" y="54" width="246" height="106" rx="12" fill="#070e1d" stroke="#9dff00"/>
+      <text x="42" y="80" fill="#9dff00" class="mono" font-size="13" font-weight="700">01 / WORKLOAD SHAPE</text>
+      <text x="42" y="104" fill="#cfe8ff" class="mono" font-size="10">Concurrent pipelined GET, SET,</text>
+      <text x="42" y="122" fill="#cfe8ff" class="mono" font-size="10">and an 80/20 mixed read/write</text>
+      <text x="42" y="140" fill="#6f8bb8" class="mono" font-size="10">stream over loopback TCP.</text>
+    </g>
+    <g tabindex="0">
+      <rect x="284" y="54" width="246" height="106" rx="12" fill="#070e1d" stroke="#00f5ff"/>
+      <text x="302" y="80" fill="#00f5ff" class="mono" font-size="13" font-weight="700">02 / MEASURED OUTCOME</text>
+      <text x="302" y="104" fill="#cfe8ff" class="mono" font-size="10">Redix reached 1,875,257 ops/s</text>
+      <text x="302" y="122" fill="#cfe8ff" class="mono" font-size="10">on GET, 1,164,010 ops/s on SET,</text>
+      <text x="302" y="140" fill="#cfe8ff" class="mono" font-size="10">and 1,676,650 ops/s on 80/20 mixed.</text>
+    </g>
+    <g tabindex="0">
+      <rect x="544" y="54" width="246" height="106" rx="12" fill="#070e1d" stroke="#ff2bd6"/>
+      <text x="562" y="80" fill="#ff2bd6" class="mono" font-size="13" font-weight="700">03 / VERIFICATION</text>
+      <text x="562" y="104" fill="#cfe8ff" class="mono" font-size="10">168 final benchmark trials across</text>
+      <text x="562" y="122" fill="#cfe8ff" class="mono" font-size="10">5,505,024 timed operations with</text>
+      <text x="562" y="140" fill="#6f8bb8" class="mono" font-size="10">zero response validation failures.</text>
+    </g>
+    <g tabindex="0">
+      <rect x="804" y="54" width="272" height="106" rx="12" fill="#070e1d" stroke="#00f5ff"/>
+      <text x="822" y="80" fill="#00f5ff" class="mono" font-size="13" font-weight="700">04 / REPORTING BASIS</text>
+      <text x="822" y="104" fill="#cfe8ff" class="mono" font-size="10">Median requests per second across</text>
+      <text x="822" y="122" fill="#cfe8ff" class="mono" font-size="10">168 trials and 5,505,024 timed</text>
+      <text x="822" y="140" fill="#6f8bb8" class="mono" font-size="10">operations on a 16-core local host.</text>
+    </g>
+  </g>
+
+  <script><![CDATA[
+    (function () {
+      var views = {
+        get: {
+          label: 'GET · OPS/SEC',
+          redis: 704172,
+          redix: 1875257,
+          ratio: '2.66× THROUGHPUT'
+        },
+        set: {
+          label: 'SET · OPS/SEC',
+          redis: 543166,
+          redix: 1164010,
+          ratio: '2.14× THROUGHPUT'
+        },
+        mixed: {
+          label: '80/20 MIXED · OPS/SEC',
+          redis: 632422,
+          redix: 1676650,
+          ratio: '2.65× THROUGHPUT'
+        }
+      };
+      var order = ['get', 'set', 'mixed'];
+      var xLabels = ['GET', 'SET', '80/20 MIXED'];
+      var max = 2000000;
+      var bottom = 236;
+      var ns = 'http://www.w3.org/2000/svg';
+      function el(tag, attrs, text) {
+        var node = document.createElementNS(ns, tag);
+        for (var k in attrs) node.setAttribute(k, attrs[k]);
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+      function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+      function xFor(i) { return 70 + i * 270; }
+      function yFor(v) { return bottom - (v / max) * 218; }
+      function pathFor(values) {
+        return values.map(function (v, i) {
+          return (i === 0 ? 'M ' : 'L ') + xFor(i).toFixed(1) + ' ' + yFor(v).toFixed(1);
+        }).join(' ');
+      }
+      function draw(selected) {
+        var redisValues = order.map(function (k) { return views[k].redis; });
+        var redixValues = order.map(function (k) { return views[k].redix; });
+        var xs = order.map(function (_, i) { return xFor(i); });
+
+        var axis = document.getElementById('yAxis');
+        var grid = document.getElementById('gridLines');
+        var xAxis = document.getElementById('xAxis');
+        axis.innerHTML = '';
+        grid.innerHTML = '';
+        xAxis.innerHTML = '';
+        for (var t = 0; t <= 4; t++) {
+          var val = max * t / 4;
+          var y = yFor(val);
+          axis.appendChild(el('text', { x: 12, y: y + 3 }, fmt(val)));
+          if (t > 0) grid.appendChild(el('line', { x1: 18, y1: y, x2: 666, y2: y }));
+        }
+        xLabels.forEach(function (label, i) {
+          xAxis.appendChild(el('text', { x: xs[i], y: 274 }, label));
+        });
+
+        var redixPath = pathFor(redixValues);
+        var redisPath = pathFor(redisValues);
+        var areaPath = redixPath + ' L ' + xs[xs.length - 1].toFixed(1) + ' ' + bottom + ' L ' + xs[0].toFixed(1) + ' ' + bottom + ' Z';
+
+        var areas = document.getElementById('areaGroup');
+        areas.innerHTML = '';
+        areas.appendChild(el('path', { d: areaPath, fill: 'url(#areaRedix)' }));
+
+        var lines = document.getElementById('lineGroup');
+        lines.innerHTML = '';
+        lines.appendChild(el('path', { d: redisPath, fill: 'none', stroke: 'url(#redisStroke)', 'stroke-width': '3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        lines.appendChild(el('path', { d: redixPath, fill: 'none', stroke: 'url(#redixStroke)', 'stroke-width': '4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+
+        var pulse = document.getElementById('pulseGroup');
+        pulse.innerHTML = '';
+        pulse.appendChild(el('path', { d: redisPath, fill: 'none', stroke: '#9adfff', 'stroke-width': '3', 'stroke-linecap': 'round', class: 'race' }));
+        var p2 = el('path', { d: redixPath, fill: 'none', stroke: '#f4ffb0', 'stroke-width': '4', 'stroke-linecap': 'round', class: 'race' });
+        p2.setAttribute('style', 'animation-delay: -0.9s');
+        pulse.appendChild(p2);
+
+        var points = document.getElementById('points');
+        points.innerHTML = '';
+        function addSeries(values, color, label) {
+          values.forEach(function (v, i) {
+            var key = order[i];
+            var x = xs[i], y = yFor(v);
+            var active = key === selected;
+            var g = el('g', { class: 'point' });
+            g.appendChild(el('title', {}, label + ' · ' + fmt(v) + ' ops/s · ' + views[key].label));
+            if (active) {
+              g.appendChild(el('circle', { cx: x, cy: y, r: 11, fill: 'none', stroke: color, 'stroke-width': 1.5, opacity: 0.55 }));
+            }
+            g.appendChild(el('circle', { cx: x, cy: y, r: active ? 7 : 5.5, fill: '#071020', stroke: color, 'stroke-width': 3 }));
+            var offset = label === 'Redix' ? -14 : 18;
+            g.appendChild(el('text', { x: x, y: y + offset, 'text-anchor': 'middle', fill: color, 'font-size': '10', 'font-family': 'SFMono-Regular, Menlo, Consolas, monospace', 'font-weight': '700' }, fmt(v)));
+            g.addEventListener('click', function () { draw(key); });
+            points.appendChild(g);
+          });
+        }
+        addSeries(redisValues, '#00f5ff', 'Redis');
+        addSeries(redixValues, '#9dff00', 'Redix');
+
+        var view = views[selected];
+        document.getElementById('viewLabel').textContent = view.label;
+        document.getElementById('peakValue').textContent = fmt(view.redix);
+        document.getElementById('redisPeak').textContent = fmt(view.redis);
+        document.getElementById('leadValue').textContent = view.ratio;
+
+        var tabs = document.querySelectorAll('.tab');
+        for (var i = 0; i < tabs.length; i++) {
+          var active = tabs[i].getAttribute('data-view') === selected;
+          var rect = tabs[i].querySelector('rect');
+          var label = tabs[i].querySelector('text');
+          rect.setAttribute('fill', active ? '#132445' : '#0d1930');
+          rect.setAttribute('stroke', active ? '#9dff00' : '#27406e');
+          label.setAttribute('fill', active ? '#e8fff0' : '#9fb9dd');
+        }
+      }
+      var tabs = document.querySelectorAll('.tab');
+      for (var i = 0; i < tabs.length; i++) {
+        (function (tab) {
+          function activate() { draw(tab.getAttribute('data-view')); }
+          tab.addEventListener('click', activate);
+          tab.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') activate();
+          });
+        })(tabs[i]);
+      }
+      draw('get');
+    })();
+  ]]></script>
+</svg>

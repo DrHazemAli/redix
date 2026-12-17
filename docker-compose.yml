@@ -1,0 +1,32 @@
+services:
+  redix:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: redix:1.0.0
+    container_name: redix
+    ports:
+      - "6380:6380"
+    command:
+      - --port
+      - "6380"
+      - --bind
+      - 0.0.0.0
+      - --dir
+      - /data
+      - --shards
+      - "4"
+      - --journal
+      - /data/data.rrj
+    volumes:
+      - redix-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-h", "127.0.0.1", "-p", "6380", "PING"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 2s
+    restart: unless-stopped
+
+volumes:
+  redix-data:

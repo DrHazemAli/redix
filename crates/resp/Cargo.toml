@@ -1,0 +1,12 @@
+[package]
+name = "rr-resp"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rr-sessions = { path = "../sessions" }
+rr-kernel = { path = "../kernel" }

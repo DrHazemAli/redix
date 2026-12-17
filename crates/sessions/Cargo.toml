@@ -1,0 +1,13 @@
+[package]
+name = "rr-sessions"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rr-kernel = { path = "../kernel" }
+rr-commands = { path = "../commands" }
+rr-transactions = { path = "../transactions" }

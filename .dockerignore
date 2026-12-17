@@ -1,0 +1,14 @@
+.git
+.gitignore
+.gitattributes
+.github
+.DS_Store
+architecture
+internals
+target
+.tmp
+var
+docs
+*.md
+*.rrj
+__pycache__

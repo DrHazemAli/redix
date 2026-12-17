@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch locked crates
+        run: cargo fetch --locked
+
+      - name: Verify workspace and live protocol
+        run: sh tools/verify.sh
+
+      - name: Build release binary
+        run: cargo build --release --locked

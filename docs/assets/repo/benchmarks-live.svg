@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+  <title id="title">Redix benchmark results</title>
+  <desc id="desc">Animated lightning-style throughput comparison between Redis 7.4.7 and Redix 1.0.0 for GET, SET, and 80/20 mixed workloads at 16 clients and pipeline depth 16.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#080d1a"/>
+      <stop offset="100%" stop-color="#0e1830"/>
+    </linearGradient>
+    <linearGradient id="redixBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6dff4f"/>
+      <stop offset="55%" stop-color="#b6ff4d"/>
+      <stop offset="100%" stop-color="#f0ff9c"/>
+    </linearGradient>
+    <linearGradient id="redisBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#256dff"/>
+      <stop offset="55%" stop-color="#42c7ff"/>
+      <stop offset="100%" stop-color="#b5f3ff"/>
+    </linearGradient>
+    <linearGradient id="chargeRedix" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="42%" stop-color="#f8ffd6" stop-opacity="0.19"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="58%" stop-color="#f8ffd6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="chargeRedis" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="42%" stop-color="#e9fbff" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.86"/>
+      <stop offset="58%" stop-color="#e9fbff" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-12%" y="-60%" width="124%" height="220%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="boltGlow" x="-20%" y="-80%" width="140%" height="260%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="titleGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="clip-get-redis"><rect x="216" y="190" width="246" height="24" rx="12"/></clipPath>
+    <clipPath id="clip-get-redix"><rect x="216" y="224" width="656" height="28" rx="14"/></clipPath>
+    <clipPath id="clip-set-redis"><rect x="216" y="296" width="190" height="24" rx="12"/></clipPath>
+    <clipPath id="clip-set-redix"><rect x="216" y="330" width="407" height="28" rx="14"/></clipPath>
+    <clipPath id="clip-mix-redis"><rect x="216" y="402" width="221" height="24" rx="12"/></clipPath>
+    <clipPath id="clip-mix-redix"><rect x="216" y="436" width="587" height="28" rx="14"/></clipPath>
+    <style><![CDATA[
+      .ui { font-family: Inter, "SF Pro Display", system-ui, -apple-system, sans-serif; }
+      .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; }
+      .pulse { animation: pulse 2.2s ease-in-out infinite; }
+      .thunder { animation: thunder 3.4s linear infinite; }
+      .thunder.dim { opacity: .9; }
+      .boltBase { stroke-dasharray: none; animation: boltBase 3.6s ease-in-out infinite; }
+      .bolt { stroke-dasharray: 26 13 7 11; animation: bolt 1.15s linear infinite; }
+      @keyframes pulse { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+      @keyframes thunder {
+        0%, 100% { opacity: .86; }
+        5% { opacity: 1; }
+        9% { opacity: .72; }
+        13% { opacity: 1; }
+        31% { opacity: .9; }
+        34% { opacity: 1; }
+        62% { opacity: .84; }
+        66% { opacity: 1; }
+        82% { opacity: .9; }
+      }
+      @keyframes bolt { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -114; } }
+      @keyframes boltBase { 0%,100% { opacity: .18; } 46% { opacity: .26; } 50% { opacity: .5; } 54% { opacity: .26; } }
+      @media (prefers-reduced-motion: reduce) {
+        .pulse, .thunder, .bolt, .boltBase { animation: none; }
+      }
+    ]]></style>
+  </defs>
+
+  <rect width="1280" height="640" rx="24" fill="url(#bg)"/>
+  <path d="M0 590 C 190 548, 340 612, 520 574 S 900 530, 1080 566 S 1220 592, 1280 560" fill="none" stroke="#1c3158" stroke-width="2" opacity="0.55"/>
+
+  <g class="ui">
+    <text x="56" y="64" fill="#f2f7ff" font-size="32" font-weight="700">Redix benchmark results</text>
+    <text x="56" y="94" fill="#93a6c8" font-size="15">Concurrent pipelined throughput · 16 clients · pipeline depth 16 · 64-byte values · loopback TCP</text>
+    <path d="M1196 34 L1180 58 H1195 L1182 86 L1212 54 H1197 L1208 34 Z" fill="url(#redixBar)" filter="url(#titleGlow)" class="pulse"/>
+    <text x="1146" y="51" text-anchor="end" fill="#c8ff68" font-size="11" font-weight="700" letter-spacing="2" class="pulse">LIVE</text>
+  </g>
+
+  <rect x="56" y="112" width="1168" height="416" rx="20" fill="#0d162a" stroke="#203354"/>
+
+  <g class="ui">
+    <text x="84" y="152" fill="#dce8ff" font-size="16" font-weight="600">Throughput comparison</text>
+
+    <line x1="864" y1="147" x2="884" y2="147" stroke="url(#redixBar)" stroke-width="5" stroke-linecap="round"/>
+    <text x="894" y="152" fill="#b9cbea" font-size="12">Redix 1.0.0</text>
+    <line x1="1002" y1="147" x2="1022" y2="147" stroke="url(#redisBar)" stroke-width="5" stroke-linecap="round"/>
+    <text x="1032" y="152" fill="#b9cbea" font-size="12">Redis 7.4.7</text>
+  </g>
+
+  <g class="ui">
+    <text x="84" y="220" fill="#eef5ff" font-size="21" font-weight="700">GET</text>
+    <text x="84" y="240" fill="#7f94b6" font-size="11" letter-spacing="1.2">READ</text>
+    <rect x="216" y="190" width="700" height="24" rx="12" fill="#172543"/>
+    <rect x="216" y="224" width="700" height="28" rx="14" fill="#172543"/>
+    <text x="932" y="207" fill="#c6d7f2" class="mono" font-size="14">704,172</text>
+    <text x="932" y="244" fill="#d9ff9b" class="mono" font-size="15" font-weight="700">1,875,257</text>
+    <text x="1178" y="226" text-anchor="end" fill="#c8ff68" font-size="25" font-weight="700">2.66×</text>
+    <text x="1178" y="246" text-anchor="end" fill="#7f94b6" font-size="10" letter-spacing="1.4">REDIX / REDIS</text>
+  </g>
+  <g>
+    <rect x="216" y="190" width="246" height="24" rx="12" fill="url(#redisBar)" filter="url(#glow)" class="thunder dim" style="animation-delay:0.00s"/>
+    <rect x="220" y="200.0" width="238" height="4" rx="2" fill="#ffffff" opacity="0.22"/>
+    <g clip-path="url(#clip-get-redis)">
+      <path d="M 220.0 202.0 L 267.6 205.2 L 315.2 197.6 L 362.8 207.6 L 410.4 198.2 L 458.0 202.0" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.32" class="boltBase"/>
+      <path d="M 220.0 202.0 L 267.6 205.2 L 315.2 197.6 L 362.8 207.6 L 410.4 198.2 L 458.0 202.0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" class="bolt" style="animation-delay:0.00s" filter="url(#boltGlow)"/>      <rect x="0" y="190" width="118" height="24" fill="url(#chargeRedis)" opacity="0.85">
+        <animateTransform attributeName="transform" type="translate" values="-150 0; 1040 0" dur="3.1s" begin="0.00s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+    <rect x="216" y="224" width="656" height="28" rx="14" fill="url(#redixBar)" filter="url(#glow)" class="thunder" style="animation-delay:0.37s"/>
+    <rect x="220" y="236.0" width="648" height="4" rx="2" fill="#ffffff" opacity="0.22"/>
+    <g clip-path="url(#clip-get-redix)">
+      <path d="M 220.0 238.0 L 269.8 231.6 L 319.7 242.1 L 369.5 232.4 L 419.4 245.2 L 469.2 233.2 L 519.1 244.4 L 568.9 233.9 L 618.8 243.6 L 668.6 230.8 L 718.5 242.8 L 768.3 231.6 L 818.2 242.1 L 868.0 238.0" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.32" class="boltBase"/>
+      <path d="M 220.0 238.0 L 269.8 231.6 L 319.7 242.1 L 369.5 232.4 L 419.4 245.2 L 469.2 233.2 L 519.1 244.4 L 568.9 233.9 L 618.8 243.6 L 668.6 230.8 L 718.5 242.8 L 768.3 231.6 L 818.2 242.1 L 868.0 238.0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" class="bolt" style="animation-delay:0.37s" filter="url(#boltGlow)"/>      <rect x="0" y="224" width="118" height="28" fill="url(#chargeRedix)" opacity="0.85">
+        <animateTransform attributeName="transform" type="translate" values="-150 0; 1040 0" dur="2.5s" begin="0.43s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+    <line x1="84" y1="266" x2="1196" y2="266" stroke="#1a2b49"/>
+  </g>
+
+  <g class="ui">
+    <text x="84" y="326" fill="#eef5ff" font-size="21" font-weight="700">SET</text>
+    <text x="84" y="346" fill="#7f94b6" font-size="11" letter-spacing="1.2">WRITE</text>
+    <rect x="216" y="296" width="700" height="24" rx="12" fill="#172543"/>
+    <rect x="216" y="330" width="700" height="28" rx="14" fill="#172543"/>
+    <text x="932" y="313" fill="#c6d7f2" class="mono" font-size="14">543,166</text>
+    <text x="932" y="350" fill="#d9ff9b" class="mono" font-size="15" font-weight="700">1,164,010</text>
+    <text x="1178" y="332" text-anchor="end" fill="#c8ff68" font-size="25" font-weight="700">2.14×</text>
+    <text x="1178" y="352" text-anchor="end" fill="#7f94b6" font-size="10" letter-spacing="1.4">REDIX / REDIS</text>
+  </g>
+  <g>
+    <rect x="216" y="296" width="190" height="24" rx="12" fill="url(#redisBar)" filter="url(#glow)" class="thunder dim" style="animation-delay:0.74s"/>
+    <rect x="220" y="306.0" width="182" height="4" rx="2" fill="#ffffff" opacity="0.22"/>
+    <g clip-path="url(#clip-set-redis)">
+      <path d="M 220.0 308.0 L 265.5 311.8 L 311.0 303.0 L 356.5 311.1 L 402.0 308.0" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.32" class="boltBase"/>
+      <path d="M 220.0 308.0 L 265.5 311.8 L 311.0 303.0 L 356.5 311.1 L 402.0 308.0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" class="bolt" style="animation-delay:0.74s" filter="url(#boltGlow)"/>      <rect x="0" y="296" width="118" height="24" fill="url(#chargeRedis)" opacity="0.85">
+        <animateTransform attributeName="transform" type="translate" values="-150 0; 1040 0" dur="3.1s" begin="0.86s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+    <rect x="216" y="330" width="407" height="28" rx="14" fill="url(#redixBar)" filter="url(#glow)" class="thunder" style="animation-delay:1.11s"/>
+    <rect x="220" y="342.0" width="399" height="4" rx="2" fill="#ffffff" opacity="0.22"/>
+    <g clip-path="url(#clip-set-redix)">
+      <path d="M 220.0 344.0 L 269.9 336.8 L 319.8 348.8 L 369.6 337.6 L 419.5 348.1 L 469.4 338.4 L 519.2 351.2 L 569.1 339.2 L 619.0 344.0" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.32" class="boltBase"/>
+      <path d="M 220.0 344.0 L 269.9 336.8 L 319.8 348.8 L 369.6 337.6 L 419.5 348.1 L 469.4 338.4 L 519.2 351.2 L 569.1 339.2 L 619.0 344.0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" class="bolt" style="animation-delay:1.11s" filter="url(#boltGlow)"/>      <rect x="0" y="330" width="118" height="28" fill="url(#chargeRedix)" opacity="0.85">
+        <animateTransform attributeName="transform" type="translate" values="-150 0; 1040 0" dur="2.5s" begin="1.29s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+    <line x1="84" y1="372" x2="1196" y2="372" stroke="#1a2b49"/>
+  </g>
+
+  <g class="ui">
+    <text x="84" y="432" fill="#eef5ff" font-size="21" font-weight="700">80/20 MIXED</text>
+    <text x="84" y="452" fill="#7f94b6" font-size="11" letter-spacing="1.2">READ / WRITE</text>
+    <rect x="216" y="402" width="700" height="24" rx="12" fill="#172543"/>
+    <rect x="216" y="436" width="700" height="28" rx="14" fill="#172543"/>
+    <text x="932" y="419" fill="#c6d7f2" class="mono" font-size="14">632,422</text>
+    <text x="932" y="456" fill="#d9ff9b" class="mono" font-size="15" font-weight="700">1,676,650</text>
+    <text x="1178" y="438" text-anchor="end" fill="#c8ff68" font-size="25" font-weight="700">2.65×</text>
+    <text x="1178" y="458" text-anchor="end" fill="#7f94b6" font-size="10" letter-spacing="1.4">REDIX / REDIS</text>
+  </g>
+  <g>
+    <rect x="216" y="402" width="221" height="24" rx="12" fill="url(#redisBar)" filter="url(#glow)" class="thunder dim" style="animation-delay:1.48s"/>
+    <rect x="220" y="412.0" width="213" height="4" rx="2" fill="#ffffff" opacity="0.22"/>
+    <g clip-path="url(#clip-mix-redis)">
+      <path d="M 220.0 414.0 L 273.2 418.4 L 326.5 408.4 L 379.8 417.8 L 433.0 414.0" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.32" class="boltBase"/>
+      <path d="M 220.0 414.0 L 273.2 418.4 L 326.5 408.4 L 379.8 417.8 L 433.0 414.0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" class="bolt" style="animation-delay:1.48s" filter="url(#boltGlow)"/>      <rect x="0" y="402" width="118" height="24" fill="url(#chargeRedis)" opacity="0.85">
+        <animateTransform attributeName="transform" type="translate" values="-150 0; 1040 0" dur="3.1s" begin="1.72s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+    <rect x="216" y="436" width="587" height="28" rx="14" fill="url(#redixBar)" filter="url(#glow)" class="thunder" style="animation-delay:1.85s"/>
+    <rect x="220" y="448.0" width="579" height="4" rx="2" fill="#ffffff" opacity="0.22"/>
+    <g clip-path="url(#clip-mix-redix)">
+      <path d="M 220.0 450.0 L 268.2 445.9 L 316.5 455.6 L 364.8 442.8 L 413.0 454.8 L 461.2 443.6 L 509.5 454.1 L 557.8 444.4 L 606.0 457.2 L 654.2 445.2 L 702.5 456.4 L 750.8 445.9 L 799.0 450.0" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.32" class="boltBase"/>
+      <path d="M 220.0 450.0 L 268.2 445.9 L 316.5 455.6 L 364.8 442.8 L 413.0 454.8 L 461.2 443.6 L 509.5 454.1 L 557.8 444.4 L 606.0 457.2 L 654.2 445.2 L 702.5 456.4 L 750.8 445.9 L 799.0 450.0" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" class="bolt" style="animation-delay:1.85s" filter="url(#boltGlow)"/>      <rect x="0" y="436" width="118" height="28" fill="url(#chargeRedix)" opacity="0.85">
+        <animateTransform attributeName="transform" type="translate" values="-150 0; 1040 0" dur="2.5s" begin="2.15s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+  </g>
+
+  <g class="ui">
+    <rect x="56" y="548" width="378" height="58" rx="14" fill="#0d162a" stroke="#203354"/>
+    <text x="78" y="574" fill="#f2f7ff" font-size="18" font-weight="700">168</text>
+    <text x="78" y="592" fill="#7f94b6" font-size="10" letter-spacing="1.3">FINAL BENCHMARK TRIALS</text>
+
+    <rect x="451" y="548" width="378" height="58" rx="14" fill="#0d162a" stroke="#203354"/>
+    <text x="473" y="574" fill="#f2f7ff" font-size="18" font-weight="700">5,505,024</text>
+    <text x="473" y="592" fill="#7f94b6" font-size="10" letter-spacing="1.3">TIMED OPERATIONS</text>
+
+    <rect x="846" y="548" width="378" height="58" rx="14" fill="#0d162a" stroke="#203354"/>
+    <text x="868" y="574" fill="#f2f7ff" font-size="18" font-weight="700">0</text>
+    <text x="868" y="592" fill="#7f94b6" font-size="10" letter-spacing="1.3">RESPONSE VALIDATION FAILURES</text>
+  </g>
+</svg>

@@ -1,0 +1,378 @@
+use super::*;
+use rr_commands::Dataset;
+use rr_kernel::{ClockState, TimeBounds};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::RwLockWriteGuard;
+pub type Changes = HashMap<Id, Option<Entry>>;
+pub struct Overlay<'a> {
+    pub db: u8,
+    pub now: i64,
+    pub now_latest: i64,
+    pub bounded: bool,
+    pub clock_trusted: bool,
+    pub clock_state: ClockState,
+    pub loading: bool,
+    pub base: Base<'a>,
+    pub changes: Changes,
+    pub pubsub: &'a PubSub,
+    pub acl: &'a Acl,
+    pub scripts: &'a ScriptHub,
+    pub user: String,
+    pub acl_prechecked: bool,
+    pub writes: u64,
+}
+pub enum Base<'a> {
+    Local(&'a Store),
+    Reserved(&'a BTreeMap<usize, RwLockWriteGuard<'a, Store>>, usize),
+}
+impl Dataset for Overlay<'_> {
+    fn time_bounds(&self) -> Option<TimeBounds> {
+        self.bounded.then_some(TimeBounds {
+            earliest_ms: self.now,
+            latest_ms: self.now_latest,
+        })
+    }
+    fn view_db(&self, db: u8, k: &[u8]) -> Option<&Entry> {
+        let entry = self.raw_entry(&(db, k.to_vec()))?;
+        ((self.bounded && !self.clock_trusted) || entry.alive(self.now)).then_some(entry)
+    }
+    fn put_db(&mut self, db: u8, k: &[u8], v: Option<Entry>) {
+        self.writes += 1;
+        self.changes.insert((db, k.to_vec()), v);
+    }
+    fn keys(&mut self, all: bool) -> Vec<(u8, Vec<u8>)> {
+        let db = (!all).then_some(self.db);
+        let t = self.now;
+        let raw = self.bounded && !self.clock_trusted;
+        let mut keys: HashSet<Id> = match self.base {
+            Base::Local(s) => {
+                if raw {
+                    s.raw_keys(db).into_iter().collect()
+                } else {
+                    s.keys(db, t).into_iter().collect()
+                }
+            }
+            Base::Reserved(w, _) => w
+                .values()
+                .flat_map(|guard| {
+                    if raw {
+                        guard.raw_keys(db)
+                    } else {
+                        guard.keys(db, t)
+                    }
+                })
+                .collect(),
+        };
+        for (k, v) in &self.changes {
+            if all || k.0 == self.db {
+                let present = if raw {
+                    v.is_some()
+                } else {
+                    v.as_ref().is_some_and(|x| x.alive(t))
+                };
+                if present {
+                    keys.insert(k.clone());
+                } else {
+                    keys.remove(k);
+                }
+            }
+        }
+        let mut out: Vec<(u8, Vec<u8>)> = keys.into_iter().collect();
+        out.sort();
+        out
+    }
+    fn remove_db_key(&mut self, db: u8, k: Vec<u8>) {
+        self.changes.insert((db, k), None);
+    }
+    fn db(&self) -> u8 {
+        self.db
+    }
+    fn set_db(&mut self, db: u8) {
+        self.db = db;
+    }
+    fn publish(&mut self, channel: &[u8], message: &[u8]) -> i64 {
+        self.pubsub.publish(channel, message)
+    }
+}
+fn xadd_auto_id(op: &Op) -> bool {
+    let a = &op.args;
+    let mut i = 1;
+    while i < a.len() {
+        let opt = a[i].to_ascii_uppercase();
+        match opt.as_slice() {
+            b"NOMKSTREAM" => i += 1,
+            b"MAXLEN" | b"MINID" => {
+                i += 1;
+                if i < a.len() && (a[i] == b"=" || a[i] == b"~") {
+                    i += 1;
+                }
+                if i < a.len() {
+                    i += 1;
+                }
+                if i < a.len() && a[i].eq_ignore_ascii_case(b"LIMIT") {
+                    i += 2;
+                }
+            }
+            _ => break,
+        }
+    }
+    a.get(i).is_some_and(|x| x == b"*")
+}
+fn clock_dependent(op: &Op) -> bool {
+    match op.name.as_str() {
+        "TIME" | "SETEX" | "PSETEX" | "EXPIRE" | "PEXPIRE" | "EXPIREAT" | "PEXPIREAT" | "TTL"
+        | "PTTL" | "EXPIRETIME" | "PEXPIRETIME" | "RESTORE" => true,
+        "SET" => op.args.iter().skip(2).any(|x| {
+            matches!(
+                x.to_ascii_uppercase().as_slice(),
+                b"EX" | b"PX" | b"EXAT" | b"PXAT"
+            )
+        }),
+        "GETEX" => op.args.len() > 1,
+        "XADD" => xadd_auto_id(op),
+        _ => false,
+    }
+}
+impl Overlay<'_> {
+    fn untrusted(&self) -> Reply {
+        Reply::Error(rr_kernel::ClockError::Untrusted(self.clock_state).to_string())
+    }
+    fn raw_entry(&self, id: &Id) -> Option<&Entry> {
+        if let Some(e) = self.changes.get(id) {
+            return e.as_ref();
+        }
+        match self.base {
+            Base::Local(s) => s.raw_get(id),
+            Base::Reserved(w, n) => w[&owner(id, n)].raw_get(id),
+        }
+    }
+    fn has_deadlines(&self) -> bool {
+        if self
+            .changes
+            .values()
+            .flatten()
+            .any(|e| e.deadline.is_some() || !e.field_ttls.is_empty())
+        {
+            return true;
+        }
+        match self.base {
+            Base::Local(s) => s.has_deadlines(),
+            Base::Reserved(w, _) => w.values().any(|guard| guard.has_deadlines()),
+        }
+    }
+    fn key_gated(&self, key: &[u8]) -> bool {
+        self.raw_entry(&(self.db, key.to_vec()))
+            .is_some_and(|e| e.deadline.is_some() || !e.field_ttls.is_empty())
+    }
+    fn any_gated(&self, keys: &[Vec<u8>]) -> bool {
+        keys.iter().any(|k| self.key_gated(k))
+    }
+    pub(crate) fn gate_error(&self, op: &Op) -> Option<Reply> {
+        if !self.bounded || self.clock_trusted || self.loading {
+            return None;
+        }
+        let name = op.name.as_str();
+        if matches!(name, "PING" | "ECHO" | "SELECT" | "UNWATCH") {
+            return None;
+        }
+        if clock_dependent(op) {
+            return Some(self.untrusted());
+        }
+        if matches!(name, "DEL" | "UNLINK" | "FLUSHDB" | "FLUSHALL") {
+            return None;
+        }
+        if let Some(keys) = op.keys() {
+            let keys: Vec<Vec<u8>> = keys.into_iter().map(<[u8]>::to_vec).collect();
+            if self.any_gated(&keys) {
+                return Some(self.untrusted());
+            }
+            return None;
+        }
+        let a = &op.args;
+        let keys: Vec<Vec<u8>> = match name {
+            "KEYS" | "SCAN" | "DBSIZE" | "RANDOMKEY" | "SWAPDB" | "SORT" | "SORT_RO" => {
+                return self.has_deadlines().then(|| self.untrusted());
+            }
+            "PFCOUNT" | "PFMERGE" => a.to_vec(),
+            "MOVE" => a.first().cloned().into_iter().collect(),
+            "EVAL" | "EVALSHA" => {
+                let n = a
+                    .get(1)
+                    .and_then(|x| rr_kernel::integer(x))
+                    .and_then(|x| usize::try_from(x).ok())
+                    .unwrap_or(0);
+                a.get(2..2 + n).unwrap_or(&[]).to_vec()
+            }
+            "COPY" => a.iter().take(2).cloned().collect(),
+            "BITOP" => a.get(1..).unwrap_or(&[]).to_vec(),
+            "XREAD" | "XREADGROUP" => {
+                if let Some(pos) = a.iter().position(|x| x.eq_ignore_ascii_case(b"STREAMS")) {
+                    let rest = &a[pos + 1..];
+                    rest[..rest.len() / 2].to_vec()
+                } else {
+                    return self.has_deadlines().then(|| self.untrusted());
+                }
+            }
+            "XGROUP" | "XINFO" => a.get(1).cloned().into_iter().collect(),
+            "OBJECT" | "MEMORY" => a.get(1).cloned().into_iter().collect(),
+            "GEOSEARCH" | "GEORADIUS" | "GEORADIUSBYMEMBER" => {
+                let mut keys = a.first().cloned().into_iter().collect::<Vec<_>>();
+                let mut i = 1;
+                while i + 1 < a.len() {
+                    if a[i].eq_ignore_ascii_case(b"STORE")
+                        || a[i].eq_ignore_ascii_case(b"STOREDIST")
+                    {
+                        keys.push(a[i + 1].clone());
+                        i += 2;
+                    } else {
+                        i += 1;
+                    }
+                }
+                keys
+            }
+            _ => {
+                if let Some(first) = a.first() {
+                    vec![first.clone()]
+                } else if self.has_deadlines() {
+                    return Some(self.untrusted());
+                } else {
+                    vec![]
+                }
+            }
+        };
+        if self.any_gated(&keys) {
+            Some(self.untrusted())
+        } else {
+            None
+        }
+    }
+    pub fn apply(&mut self, op: &Op) -> Reply {
+        if op.name == "__ACL_CHANGED__" {
+            return Reply::err(
+                "NOPERM ACLs rules changed between the moment the transaction was accumulated and the EXEC call. This command is no longer allowed for the following reason: no permission to execute the command or subcommand",
+            );
+        }
+        if !self.acl_prechecked
+            && let Err(e) = self.acl.authorize_op(&self.user, op)
+        {
+            return e;
+        }
+        if let Some(err) = self.gate_error(op) {
+            return err;
+        }
+        if op.name == "FUNCTION" {
+            return Reply::err("ERR FUNCTION is not allowed from script");
+        }
+        if op.name == "SELECT" {
+            if let Some(d) = rr_kernel::integer(&op.args[0]).filter(|d| (0..16).contains(d)) {
+                self.db = d as u8;
+                rr_kernel::OK
+            } else {
+                Reply::err("ERR DB index is out of range")
+            }
+        } else if op.name == "UNWATCH" {
+            rr_kernel::OK
+        } else if op.name == "FCALL" || op.name == "FCALL_RO" {
+            let a = &op.args;
+            if a.len() < 2 {
+                return Reply::Error(format!(
+                    "ERR wrong number of arguments for '{}' command",
+                    op.name.to_ascii_lowercase()
+                ));
+            }
+            let name = String::from_utf8_lossy(&a[0]).to_string();
+            let Some(n) = rr_kernel::integer(&a[1]).and_then(|n| usize::try_from(n).ok()) else {
+                return Reply::err("ERR Number of keys can't be negative");
+            };
+            if n > a.len() - 2 {
+                return Reply::err("ERR Number of keys can't be greater than number of args");
+            }
+            let keys = a[2..2 + n].to_vec();
+            let argv = a[2 + n..].to_vec();
+            let Some((code, no_writes)) = self.scripts.function_code(&name) else {
+                return Reply::err("ERR Function not found");
+            };
+            if op.name == "FCALL_RO" && !no_writes {
+                return Reply::err(
+                    "ERR Can not execute a script with write flag using *_ro command.",
+                );
+            }
+            let readonly = op.name == "FCALL_RO" || no_writes;
+            let (id, kill, wrote) = self.scripts.begin();
+            let kill_hook = kill.clone();
+            let wrote_hook = wrote.clone();
+            let result = rr_scripting::call_function(
+                &code,
+                &name,
+                &keys,
+                &argv,
+                |args| match Op::parse(args) {
+                    Ok(x) => {
+                        if readonly && !x.read_only() {
+                            return Reply::err(
+                                "ERR Write commands are not allowed from read-only scripts.",
+                            );
+                        }
+                        let before = self.writes;
+                        let r = if let Err(e) = self.acl.authorize_op(&self.user, &x) {
+                            e
+                        } else {
+                            x.run(self, self.now)
+                        };
+                        if self.writes > before {
+                            wrote_hook.store(true, std::sync::atomic::Ordering::Release);
+                        }
+                        r
+                    }
+                    Err(e) => e,
+                },
+                Some(kill_hook),
+                Some(wrote_hook.clone()),
+            );
+            self.scripts.end(id);
+            result
+        } else if op.name == "EVAL" || op.name == "EVALSHA" {
+            let script = if op.name == "EVAL" {
+                let bytes = op.args[0].clone();
+                self.scripts.load(&bytes);
+                bytes
+            } else {
+                let hash = String::from_utf8_lossy(&op.args[0]).to_ascii_lowercase();
+                match self.scripts.get(&hash) {
+                    Some(s) => s,
+                    None => {
+                        return Reply::err("NOSCRIPT No matching script. Please use EVAL.");
+                    }
+                }
+            };
+            let (id, kill, wrote) = self.scripts.begin();
+            let kill_hook = kill.clone();
+            let wrote_hook = wrote.clone();
+            let result = rr_scripting::eval_script(
+                &script,
+                &op.args[1..],
+                |a| match Op::parse(a) {
+                    Ok(x) => {
+                        let before = self.writes;
+                        let r = if let Err(e) = self.acl.authorize_op(&self.user, &x) {
+                            e
+                        } else {
+                            x.run(self, self.now)
+                        };
+                        if self.writes > before {
+                            wrote.store(true, std::sync::atomic::Ordering::Release);
+                        }
+                        r
+                    }
+                    Err(e) => e,
+                },
+                Some(kill_hook),
+                Some(wrote_hook),
+            );
+            self.scripts.end(id);
+            result
+        } else {
+            op.run(self, self.now)
+        }
+    }
+}
