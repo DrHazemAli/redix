@@ -240,7 +240,8 @@ impl Op {
             "GETRANGE" | "SUBSTR" | "SETEX" | "PSETEX" | "SETBIT" | "SETRANGE" | "HINCRBY"
             | "HINCRBYFLOAT" | "HSETNX" | "LRANGE" | "LTRIM" | "LSET" | "LREM" | "SMOVE"
             | "ZCOUNT" | "ZLEXCOUNT" | "ZREMRANGEBYRANK" | "ZREMRANGEBYSCORE"
-            | "ZREMRANGEBYLEX" | "ZINCRBY" | "XACK" => n == 3,
+            | "ZREMRANGEBYLEX" | "ZINCRBY" => n == 3,
+            "XACK" => n >= 3,
             "BITCOUNT" => matches!(n, 1 | 3 | 4),
             "BITPOS" => (2..=5).contains(&n),
             "BITOP" => n >= 3,
