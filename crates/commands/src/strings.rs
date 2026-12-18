@@ -248,59 +248,36 @@ pub fn run(name: &str, a: &Args, s: &mut (impl Dataset + ?Sized), t: i64) -> Res
         if bit != 0 && bit != 1 {
             return Err(R::err("ERR The bit argument must be 1 or 0."));
         }
+        let start = a.get(2).map(|x| num(x)).transpose()?;
+        let bits_mode = match a.get(4).map(|x| x.to_ascii_uppercase()).as_deref() {
+            None | Some(b"BYTE") => false,
+            Some(b"BIT") => true,
+            _ => return Err(syntax()),
+        };
+        let end = a.get(3).map(|x| num(x)).transpose()?;
         let b = value_string(old)?;
         if !exists {
             return Ok(R::Int(if bit == 0 { 0 } else { -1 }));
         }
-        let bits_mode = if a.len() == 5 {
-            match a[4].to_ascii_uppercase().as_slice() {
-                b"BIT" => true,
-                b"BYTE" => false,
-                _ => return Err(syntax()),
-            }
-        } else {
-            false
-        };
-        let total_bits = b.len() * 8;
-        let mut explicit_end = false;
-        let (start, end) = if a.len() >= 3 {
-            let unit = if bits_mode { 1usize } else { 8usize };
-            let len = b.len() * unit;
-            let st = num(&a[2])?;
-            let st = if st < 0 { st + len as i64 } else { st };
-            let st = st.clamp(0, len as i64) as usize;
-            let en = if a.len() >= 4 {
-                explicit_end = true;
-                let e = num(&a[3])?;
-                let e = if e < 0 { e + len as i64 } else { e };
-                e.clamp(0, len as i64) as usize
-            } else {
-                len
-            };
-            (
-                st.saturating_mul(unit),
-                en.saturating_mul(unit).min(total_bits),
-            )
-        } else {
-            (0, total_bits)
-        };
-        if start >= total_bits || end <= start {
-            return Ok(R::Int(if bit == 0 && !explicit_end {
-                total_bits as i64
-            } else {
-                -1
-            }));
+        // Like Redis: start and end are inclusive, counted in bits in BIT mode.
+        let len = b.len() as i64 * if bits_mode { 8 } else { 1 };
+        let index = |i: i64| if i < 0 { (len + i).max(0) } else { i };
+        let first = index(start.unwrap_or(0));
+        let last = index(end.unwrap_or(len - 1)).min(len - 1);
+        if first > last {
+            return Ok(R::Int(-1));
         }
-        for i in start..end {
-            let set = b[i / 8] & (128 >> (i % 8)) != 0;
-            if set == (bit == 1) {
-                return Ok(R::Int(i as i64));
-            }
-        }
-        return Ok(R::Int(if bit == 0 && !explicit_end {
-            total_bits as i64
+        let (first, last) = if bits_mode {
+            (first, last)
         } else {
-            -1
+            (first * 8, last * 8 + 7)
+        };
+        let found = (first..=last).find(|&i| (b[(i / 8) as usize] >> (7 - i % 8)) & 1 == bit as u8);
+        return Ok(R::Int(match found {
+            Some(i) => i,
+            // Without an end, the string counts as padded with 0 bits on the right.
+            None if bit == 0 && end.is_none() => last + 1,
+            None => -1,
         }));
     }
     if name == "BITFIELD" || name == "BITFIELD_RO" {
