@@ -128,9 +128,11 @@ fn run_single(name: &str, k: &[u8], a: &Args, s: &mut (impl Dataset + ?Sized)) -
         return read(name, a, s);
     }
     // Redis rejects a bad LINSERT position before it looks up the key.
-    if name == "LINSERT" {
-        parse_where(&a[1])?;
-    }
+    let before = if name == "LINSERT" {
+        parse_where(&a[1])?
+    } else {
+        false
+    };
     let (mut m, deadline, exists) = load(s, k)?;
     match name {
         "LPOP" | "RPOP" => {
@@ -211,7 +213,6 @@ fn run_single(name: &str, k: &[u8], a: &Args, s: &mut (impl Dataset + ?Sized)) -
             Ok(OK)
         }
         "LINSERT" => {
-            let before = parse_where(&a[1])?;
             if !exists {
                 return Ok(R::Int(0));
             }
